@@ -5,6 +5,30 @@ from lambdapdk import LambdaPDK
 # Capacitance unit multiplier: values below are quoted in fF/um.
 fF = 1e-15
 
+# Wire resistance at minimum width, in ohms/um, by PEX corner. ASAP7 was never
+# manufactured, so these are estimates of what a real 7nm process has: typical follows
+# the industry roadmaps and maximum is the same wire 10% narrower and 10% thinner.
+# orfs is the table OpenROAD-flow-scripts ships, which is less than half of what the
+# ASAP7 authors published for M1-M3. base/pex/openroad/README.md has the sources.
+# scripts/asap7_pex_rules.py writes these values into the OpenRCX decks.
+_WIRE_RESISTANCE = {
+    "typical": {
+        "M1": 133, "M2": 133, "M3": 133,
+        "M4": 56, "M5": 56,
+        "M6": 24, "M7": 24,
+        "M8": 13.3, "M9": 13.3},
+    "maximum": {
+        "M1": 188, "M2": 188, "M3": 188,
+        "M4": 77, "M5": 77,
+        "M6": 32, "M7": 32,
+        "M8": 17.7, "M9": 17.7},
+    "orfs": {
+        "M1": 31.287, "M2": 29.7125, "M3": 31.287,
+        "M4": 18.0365, "M5": 18.9934,
+        "M6": 11.8795, "M7": 12.5095,
+        "M8": 8.44656, "M9": 8.89465}
+}
+
 
 class ASAP7PDK(LambdaPDK):
     '''
@@ -124,36 +148,46 @@ class ASAP7PDK(LambdaPDK):
                 # Relaxed routing rules
                 self.add_file(pdk_path / "apr" / "openroad_relaxed_rules.tcl", filetype="tcl")
 
-            # PEX. Measured 2026-09-02 by the OpenROAD PEX calibration sweep
+            # PEX. Wire resistances are per corner, see _WIRE_RESISTANCE. The rest was
+            # measured 2026-09-02 by the OpenROAD PEX calibration sweep
             # (lambdapdk/scripts/pex_calibrate_all.py) rather than hand-derived:
-            # rclayer routing values come from bench_wires against this PDK's OpenRCX
+            # rclayer capacitances come from bench_wires against this PDK's OpenRCX
             # deck, via values are carried over, and the cap_factors are the pooled
             # design-survey correction. nseg records how many routed segments backed
             # each factor -- the upper layers of tall stacks are thinly sampled.
-            self.add_openroad_rclayer("typical", "routing", "M1", 31.287, 0.217533 * fF)
-            self.add_openroad_rclayer("typical", "routing", "M2", 29.7125, 0.214875 * fF)
-            self.add_openroad_rclayer("typical", "routing", "M3", 31.287, 0.210778 * fF)
-            self.add_openroad_rclayer("typical", "routing", "M4", 18.0365, 0.234963 * fF)
-            self.add_openroad_rclayer("typical", "routing", "M5", 18.9934, 0.237596 * fF)
-            self.add_openroad_rclayer("typical", "routing", "M6", 11.8795, 0.244198 * fF)
-            self.add_openroad_rclayer("typical", "routing", "M7", 12.5095, 0.244487 * fF)
-            self.add_openroad_rclayer("typical", "routing", "M8", 8.44656, 0.219046 * fF)
-            self.add_openroad_rclayer("typical", "routing", "M9", 8.89465, 0.222947 * fF)
-            self.add_openroad_rclayer("typical", "via", "V1", 17.2)
-            self.add_openroad_rclayer("typical", "via", "V2", 17.2)
-            self.add_openroad_rclayer("typical", "via", "V3", 17.2)
-            self.add_openroad_rclayer("typical", "via", "V4", 11.8)
-            self.add_openroad_rclayer("typical", "via", "V5", 11.8)
-            self.add_openroad_rclayer("typical", "via", "V6", 8.2)
-            self.add_openroad_rclayer("typical", "via", "V7", 8.2)
-            self.add_openroad_rclayer("typical", "via", "V8", 6.3)
+            for corner, wires in _WIRE_RESISTANCE.items():
+                for layer, cap in (
+                        ("M1", 0.217533),
+                        ("M2", 0.214875),
+                        ("M3", 0.210778),
+                        ("M4", 0.234963),
+                        ("M5", 0.237596),
+                        ("M6", 0.244198),
+                        ("M7", 0.244487),
+                        ("M8", 0.219046),
+                        ("M9", 0.222947)):
+                    self.add_openroad_rclayer(corner, "routing", layer, wires[layer], cap * fF)
+                for layer, res in (
+                        ("V1", 17.2),
+                        ("V2", 17.2),
+                        ("V3", 17.2),
+                        ("V4", 11.8),
+                        ("V5", 11.8),
+                        ("V6", 8.2),
+                        ("V7", 8.2),
+                        ("V8", 6.3)):
+                    self.add_openroad_rclayer(corner, "via", layer, res)
 
-            self.add_openroad_rccorrection("typical", "M2", cap_factor=0.7676)  # nseg=718363
-            self.add_openroad_rccorrection("typical", "M3", cap_factor=0.7001)  # nseg=662335
-            self.add_openroad_rccorrection("typical", "M4", cap_factor=0.6986)  # nseg=86397
-            self.add_openroad_rccorrection("typical", "M5", cap_factor=0.5547)  # nseg=8360
-            self.add_openroad_rccorrection("typical", "M6", cap_factor=0.6031)  # nseg=545
-            self.add_openroad_rccorrection("typical", "M7", cap_factor=0.4823)  # nseg=42
-            with self.active_fileset("openroad.pex"):
-                self.add_file(pdk_path / "pex" / "openroad" / "typical.rules", filetype="openrcx")
-                self.add_pexmodelfileset("openroad", "typical")
+                for layer, cap_factor in (
+                        ("M2", 0.7676),     # nseg=718363
+                        ("M3", 0.7001),     # nseg=662335
+                        ("M4", 0.6986),     # nseg=86397
+                        ("M5", 0.5547),     # nseg=8360
+                        ("M6", 0.6031),     # nseg=545
+                        ("M7", 0.4823)):    # nseg=42
+                    self.add_openroad_rccorrection(corner, layer, cap_factor=cap_factor)
+
+                with self.active_fileset(f"openroad.pex.{corner}"):
+                    self.add_file(pdk_path / "pex" / "openroad" / f"{corner}.rules",
+                                  filetype="openrcx")
+                    self.add_pexmodelfileset("openroad", corner)
