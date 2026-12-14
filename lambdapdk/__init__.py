@@ -38,7 +38,7 @@ class _LambdaPath(PathSchema):
             self,
             "lambdapdk",
             "lambdapdk",
-            "https://github.com/siliconcompiler/lambdapdk/archive/",
+            "https://github.com/jeffhsu3/lambdapdk/archive/",
             alternative_ref=_version,
             python_module_path_append="..")
 
