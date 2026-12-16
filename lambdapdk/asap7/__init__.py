@@ -6,17 +6,18 @@ from lambdapdk import LambdaPDK
 fF = 1e-15
 
 # Wire resistance at minimum width, in ohms/um, by PEX corner. ASAP7 was never
-# manufactured, so these are estimates of what a real 7nm process has: typical follows
-# the industry roadmaps and maximum is the same wire 10% narrower and 10% thinner.
-# orfs is the table OpenROAD-flow-scripts ships, which is less than half of what the
-# ASAP7 authors published for M1-M3. base/pex/openroad/README.md has the sources.
+# manufactured. typical is what the ASAP7 authors published: the sheet resistances of
+# their table II over each layer's minimum width. maximum is the copper of the industry
+# roadmaps at the same pitches, with wires 10% narrower and 10% thinner. orfs is the
+# table OpenROAD-flow-scripts ships, less than half of typical on M1-M3.
+# base/pex/openroad/README.md has the sources.
 # scripts/asap7_pex_rules.py writes these values into the OpenRCX decks.
 _WIRE_RESISTANCE = {
     "typical": {
-        "M1": 133, "M2": 133, "M3": 133,
-        "M4": 56, "M5": 56,
-        "M6": 24, "M7": 24,
-        "M8": 13.3, "M9": 13.3},
+        "M1": 66.7, "M2": 66.7, "M3": 66.7,
+        "M4": 32.1, "M5": 32.1,
+        "M6": 15.6, "M7": 15.6,
+        "M8": 9.0, "M9": 9.0},
     "maximum": {
         "M1": 188, "M2": 188, "M3": 188,
         "M4": 77, "M5": 77,
